@@ -74,7 +74,7 @@ commit я зробила.
 готово
 ```
 
-✏️ *(Add any later prompts here, verbatim.)*
+
 
 ## What the AI did
 
@@ -104,4 +104,4 @@ commit я зробила.
 | 1 | AI's first draft assumed **F024** measures belonging | The data file itself (WVS Trend File v4.1): F024 = −4 "not asked" for all 11,658 Turkish respondents | **Wrong for Turkey.** Belonging was switched to F025 (denomination). |
 | 2 | The joint EVS/WVS (IVS) data is built by merging the EVS Trend File 1981–2017 and the WVS Trend File 1981–2022, and access is free without registration | worldvaluessurvey.org, page "WVS/EVS Trend 1981–2022" (v4.1, 30 June 2024) | Confirmed |
 | 3 | TurkStat's main-scenario projection: people aged 65+ will be 13.5% of the population in 2030 and 17.9% in 2040 (used for the 2036 age structure) | TurkStat "Elderly Statistics, 2025" press release, as reported by Turkish Minute (12 March 2026) | Confirmed. Other reports cite older projection rounds with slightly different numbers, so the age structure is an approximation. |
-| 4 | Turkey was also surveyed in EVS 2001 and 2008 | ✏️ *Check in `EVS_WVS_ParticipatingCountries.xlsx` (link on the WVS trend page)* | ✏️ |
+| 4 | Turkey was also surveyed in EVS 2001 and 2008 |  *Check in `EVS_WVS_ParticipatingCountries.xlsx` (link on the WVS trend page)* |  |
