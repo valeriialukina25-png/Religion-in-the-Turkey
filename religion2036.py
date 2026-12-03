@@ -40,19 +40,37 @@ NEEDED = [
     "F028",  # attendance at religious services (1 = >weekly ... 7/8 = never)
     "F034",  # religious person: 1 religious, 2 not religious, 3 atheist
     "F063",  # importance of God, 1–10
+    "F028B",  # how often do you pray (1 = several times a day ... 8 = never)
 ]
 
 DIMENSIONS = {
     "believing": "Believes in God (F050)",
-    "belonging": "Belongs to a religious denomination (F024)",
+    "belonging": "Belongs to a religious denomination (F024/F025)",
     "practice": "Attends religious services at least monthly (F028)",
 }
 EXTRAS = {
     "god_important": "God very important, 8–10 on 1–10 scale (F063)",
     "religious_person": "Calls self 'a religious person' (F034)",
     "weekly_attend": "Attends at least weekly (F028)",
+    "pray_daily": "Prays at least once a day (F028B, asked from 2011)",
 }
 FORECAST_YEAR = 2036
+# Adult (18+) age structure assumed for 2036, shares of adults by broad age group.
+# Rough figures built from TurkStat's main-scenario projection (65+ = 13.5% of the total
+# population in 2030 and 17.9% in 2040, so about 16% in 2036, i.e. about 20% of adults).
+# The other groups are approximate. Change them here to test sensitivity.
+AGE_2036 = {(18, 29): 0.21, (30, 44): 0.28, (45, 64): 0.31, (65, 85): 0.20}
+
+
+def projected_age_structure(groups=AGE_2036):
+    ages, w = [], []
+    for (a0, a1), share in groups.items():
+        yrs = np.arange(a0, a1 + 1, dtype=float)
+        # flat within groups, except 65+ where numbers fall with age
+        prof = np.ones_like(yrs) if a0 < 65 else np.linspace(1.0, 0.15, len(yrs))
+        ages += list(yrs)
+        w += list(share * prof / prof.sum())
+    return np.array(ages), np.array(w)
 COHORT_BINS = list(range(1900, 2030, 10))
 
 
@@ -130,6 +148,16 @@ def recode(df):
     bel = d["F024"].where(d["F024"].isin([0, 1])) if "F024" in d else pd.Series(np.nan, index=d.index)
     if "F025" in d:
         bel = bel.fillna((d["F025"] > 0).astype(float).where(d["F025"].notna()))
+    # rows where the religion block was not asked (code -3) must not count as 'no denomination'
+    not_asked = pd.Series(False, index=d.index)
+    for c in ["F028", "F050"]:
+        if c in df.columns:
+            not_asked |= pd.to_numeric(df[c], errors="coerce") == -3
+    bel[not_asked] = np.nan
+    # if nobody in a survey answered 'no denomination', that answer was probably not offered:
+    # a 100% then reflects the questionnaire, not the people, so the survey is left out
+    no_zero = bel.eq(0).groupby(d["S020"]).transform("sum") == 0
+    bel[no_zero] = np.nan
     d["belonging"] = bel
     # PRACTICE (1 = more than once a week, 2 = weekly, 3 = monthly)
     if "F028" in d:
@@ -140,6 +168,12 @@ def recode(df):
     # extras
     d["god_important"] = (d["F063"] >= 8).astype(float).where(d["F063"].notna()) if "F063" in d else np.nan
     d["religious_person"] = (d["F034"] == 1).astype(float).where(d["F034"].notna()) if "F034" in d else np.nan
+    # daily prayer (F028B: 1 several times a day, 2 once a day); asked only from 2011
+    d["pray_daily"] = (d["F028B"] <= 2).astype(float).where(d["F028B"].notna()) if "F028B" in d else np.nan
+    # a measure is used for a survey only if at least half of respondents answered it
+    for v in list(DIMENSIONS) + list(EXTRAS):
+        share = d[v].notna().groupby(d["year"]).transform("mean")
+        d.loc[share < 0.5, v] = np.nan
     d["sex"] = d["X001"].map({1: "men", 2: "women"}) if "X001" in d else "all"
     return d
 
@@ -232,6 +266,8 @@ def fit_predict(d, var, model, year, ages, age_w, n_boot=200, seed=1):
         idx = np.concatenate([rng.choice(g, len(g), replace=True) for g in groups])
         b = logit_fit(X[idx], y[idx], w[idx], iters=25)
         boots.append(predict_share(b, model, year, ages, age_w))
+    if not boots:
+        return point, point, point
     lo, hi = np.percentile(boots, [5, 95])
     return point, min(lo, point), max(hi, point)
 
@@ -254,7 +290,7 @@ def main():
     # --- tables ------------------------------------------------------------
     by_wave = table_by(d, ["survey", "year"], allvars).sort_values("year")
     by_cohort = table_by(d, ["cohort", "year"], list(DIMENSIONS)).sort_values(["cohort", "year"])
-    by_sex = table_by(d, ["year", "sex"], list(DIMENSIONS)).sort_values(["year", "sex"])
+    by_sex = table_by(d, ["year", "sex"], list(DIMENSIONS) + ["pray_daily"]).sort_values(["year", "sex"])
     by_wave.round(3).to_csv(f"{args.out}/table_by_wave.csv", index=False)
     by_cohort.round(3).to_csv(f"{args.out}/table_by_cohort_and_wave.csv", index=False)
     by_sex.round(3).to_csv(f"{args.out}/table_by_sex_and_wave.csv", index=False)
@@ -262,9 +298,10 @@ def main():
     if d["year"].nunique() < 3:
         print("\nWARNING: fewer than three survey years for this country.")
 
-    # 2036 age structure = age structure of the latest survey (assumption!)
+    # 2036 age structure: TurkStat-based projection (see AGE_2036); sensitivity: latest survey's
     last_year = d["year"].max()
-    ages, age_w = age_structure(d[d["year"] == last_year])
+    ages, age_w = projected_age_structure()
+    s_ages, s_w = age_structure(d[d["year"] == last_year])
 
     # --- forecast ----------------------------------------------------------
     fc_rows = []
@@ -273,6 +310,13 @@ def main():
             p, lo, hi = fit_predict(d, var, m, FORECAST_YEAR, ages, age_w, args.boot)
             fc_rows.append(dict(dimension=var, model=m, point=p, lo90=lo, hi90=hi))
     fc = pd.DataFrame(fc_rows)
+    # sensitivity: same models, but the age structure of the latest survey
+    sens = []
+    for var in DIMENSIONS:
+        for m in MODELS:
+            p, _, _ = fit_predict(d, var, m, FORECAST_YEAR, s_ages, s_w, n_boot=0)
+            sens.append(p)
+    fc["point_if_survey_age_structure"] = sens
     fc.round(3).to_csv(f"{args.out}/forecast_2036_by_model.csv", index=False)
     summary = (fc.groupby("dimension")
                .agg(central=("point", "mean"), low=("lo90", "min"), high=("hi90", "max"))
@@ -410,19 +454,21 @@ def pct(x):
 def write_summary(by_wave, summary, fc, bc, last_year, out):
     L = ["# Results summary (generated by religion2036.py)\n",
          "## Observed, by survey\n",
-         "| survey | n | believing | belonging | practice (monthly+) | weekly | God important 8–10 | religious person |",
-         "|---|---|---|---|---|---|---|---|"]
+         "| survey | n | believing | belonging | practice (monthly+) | weekly | prays daily | God important 8–10 | religious person |",
+         "|---|---|---|---|---|---|---|---|---|"]
     for r in by_wave.itertuples():
         L.append(f"| {r.survey} | {r.n} | {pct(r.believing)} | {pct(r.belonging)} | {pct(r.practice)} "
-                 f"| {pct(r.weekly_attend)} | {pct(r.god_important)} | {pct(r.religious_person)} |")
+                 f"| {pct(r.weekly_attend)} | {pct(r.pray_daily)} | {pct(r.god_important)} | {pct(r.religious_person)} |")
+    L += ["\nn = all respondents in the survey; shares are weighted (S017) among valid answers. "
+          "A measure is blank for a survey where fewer than half of respondents answered it.\n"]
     L += ["\n## Forecast for 2036\n",
           "Central = average of the three models; range = lowest 5th to highest 95th percentile across models.\n",
           "| dimension | central | range |", "|---|---|---|"]
     for r in summary.itertuples():
         L.append(f"| {r.dimension} | {pct(r.central)} | {pct(r.low)} – {pct(r.high)} |")
-    L += ["\n### By model\n", "| dimension | model | point | 90% range |", "|---|---|---|---|"]
+    L += ["\n### By model\n", "| dimension | model | point | 90% range | point if age structure of latest survey |", "|---|---|---|---|---|"]
     for r in fc.itertuples():
-        L.append(f"| {r.dimension} | {r.model} | {pct(r.point)} | {pct(r.lo90)} – {pct(r.hi90)} |")
+        L.append(f"| {r.dimension} | {r.model} | {pct(r.point)} | {pct(r.lo90)} – {pct(r.hi90)} | {pct(r.point_if_survey_age_structure)} |")
     L += [f"\n## Back-cast: predicting {int(last_year)} from earlier waves only\n",
           "| dimension | model | observed | predicted | 90% range | error (pp) | observed inside range? |",
           "|---|---|---|---|---|---|---|"]
@@ -432,8 +478,11 @@ def write_summary(by_wave, summary, fc, bc, last_year, out):
                  f"{pct(r.lo90)} – {pct(r.hi90)} | {err} | {r.inside_range} |")
     L += ["\n## Models\n"] + [f"- **{k}**: {v[2]}" for k, v in MODELS.items()]
     L += ["\n## Assumptions and limits\n",
-          "- 2036 adult age structure = age structure of the latest survey (Turkey is ageing, "
-          "so this slightly understates older, more religious groups).",
+          "- 2036 adult age structure: " + ", ".join(f"{a}–{b}: {int(100*v)}%" for (a, b), v in AGE_2036.items())
+          + " (approximation from TurkStat's main-scenario projection of the 65+ share). The last column of the "
+          "by-model table shows how much the result moves if the latest survey's own age structure is used instead.",
+          "- Belonging: in WVS 1990, 1996 and 2001 (Turkey) 'no denomination' was missing or never chosen, "
+          "so belonging is measured only from 2007 on.",
           "- Cohorts born after the last survey (2036 adults aged ~18–35) are extrapolated, not observed.",
           "- F028 measures attendance at services; in Turkey mosque attendance is mainly a male practice, "
           "so 'practice' for women is under-measured (see fig4).",
