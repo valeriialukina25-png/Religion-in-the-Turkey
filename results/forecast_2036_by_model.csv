@@ -1,0 +1,10 @@
+dimension,model,point,lo90,hi90,point_if_survey_age_structure
+believing,A_trend,0.923,0.891,0.947,0.923
+believing,B_cohort,0.962,0.954,0.968,0.956
+believing,C_cohort_period,0.926,0.895,0.95,0.921
+belonging,A_trend,0.979,0.936,0.995,0.979
+belonging,B_cohort,0.984,0.976,0.989,0.981
+belonging,C_cohort_period,0.981,0.945,0.995,0.978
+practice,A_trend,0.368,0.334,0.4,0.368
+practice,B_cohort,0.344,0.332,0.358,0.321
+practice,C_cohort_period,0.388,0.352,0.42,0.36
