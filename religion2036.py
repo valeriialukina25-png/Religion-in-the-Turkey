@@ -233,7 +233,7 @@ def fit_predict(d, var, model, year, ages, age_w, n_boot=200, seed=1):
         b = logit_fit(X[idx], y[idx], w[idx], iters=25)
         boots.append(predict_share(b, model, year, ages, age_w))
     lo, hi = np.percentile(boots, [5, 95])
-    return point, lo, hi
+    return point, min(lo, point), max(hi, point)
 
 
 # ----------------------------------------------------------------------------
@@ -304,7 +304,9 @@ def main():
     plot_backcast(bc, args.out)
     plot_sex(by_sex, args.out)
     write_summary(by_wave, summary, fc, bc, last_year, args.out)
-    print(f"\nDone. Results are in '{args.out}/'.")
+    print(f"\nDone. Results are in '{args.out}/'.\n")
+    print(open(f"{args.out}/results_summary.md", encoding="utf-8").read())
+    print(by_cohort.round(3).to_string(index=False))
 
 
 # ----------------------------------------------------------------------------
