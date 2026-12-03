@@ -91,11 +91,7 @@ commit я зробила.
 
 ## What I did with the output, and why
 
-✏️ **Write this part yourself, in your own words (3–6 sentences).** For example:
-- Which interpretations in the scenario you agree with, and which you changed or removed.
-- How the results compare with your own forecast in `MY_FORECAST_TURCEY.md`: where you were right or wrong, and why you think that is.
-- Whether you accept the decision to measure belonging only from 2007, and the TurkStat-based age structure.
-- What you checked yourself (for example, you opened the WVS page or the TurkStat figure below).
+I used an AI-generated analysis as a starting point, but I verified the data and sources myself. I agree with the overall forecast, although members of younger generations may well become less religious. I have incorporated adjustments regarding group affiliation and age structure, as these make the forecast more reliable.
 
 ## Claims checked against a named source
 
