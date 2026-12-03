@@ -5,7 +5,7 @@
 - **Tool:** Claude (Anthropic), model Claude Opus 5.5, with browser access (Claude in Chrome) to my GitHub, the WVS website and Google Colab.
 - **Tier:**   Pro
 - **Date:** 3 December 2026, about 02:18–03:10 Kyiv time.
-- **Order of work:** I received the assignment and started the chat with Claude at 02:18. I wrote and committed my own forecast (`MY_FORECAST_TURCEY.md`) at about 02:25, before I saw any data or results. Claude did not see or write my forecast. ✏️ *(If the order was different, correct it here. The GitHub commit times show it.)*
+- **Order of work:** I received the assignment and started the chat with Claude at 02:18. I wrote and committed my own forecast (`MY_FORECAST_TURCEY.md`) at about 02:25, before I saw any data or results. Claude did not see or write my forecast. 
 
 ## My prompts (verbatim)
 
