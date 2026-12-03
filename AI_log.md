@@ -1,5 +1,5 @@
 # AI-use log
-
+https://claude.ai/share/ad71f890-146f-463d-98b2-23ef6e3a31f5
 ## Tool, tier, date
 
 - **Tool:** Claude (Anthropic), model Claude Opus 5.5, with browser access (Claude in Chrome) to my GitHub, the WVS website and Google Colab.
